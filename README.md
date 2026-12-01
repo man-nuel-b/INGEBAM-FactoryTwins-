@@ -199,3 +199,8 @@ Auditoría de archivos existentes: `studio.html`, `photo-mapper.html`, `photo-re
 - Pruebas de interfaz de extremo a extremo en navegador con fotografías representativas (calibración realista, navegación Studio → Monitor, WebGL 2D/3D, teclado, móvil).
 - Pruebas de carga de modelos y recuperación ante errores de CDN o WebGL; validación de que los valores operacionales siguen correspondiendo al mismo activo seleccionado en distintas vistas.
 - Casos de aceptación con usuarios industriales y medidas verificadas en terreno. Ningún modelo estimado sustituye un levantamiento técnico profesional.
+
+
+## Simulador de producción alimentaria — V0.1
+
+Abrir `production.html` mediante servidor local o desde una publicación autorizada. Módulo independiente, sin sensores ni datos de clientes. Incluye cinco etapas editables, capacidad, disponibilidad media, rendimiento, buffers finitos, demanda, balance de materiales, resultados económicos simplificados y comparación de escenarios/exportación JSON. Modelo determinista de flujo continuo por minuto, con línea inicialmente vacía; no modela averías discretas, lotes ni inversiones. Pruebas iniciales del motor: 476 unidades buenas base y 714 tras elevar procesamiento de 60 a 90 u/h en 8 horas; balance de materiales dentro de tolerancia 1e-6, parada completa y límites de ventas verificados. Pendientes: pruebas en navegador, integración Studio y calibración con planta real. No apto para control industrial.
