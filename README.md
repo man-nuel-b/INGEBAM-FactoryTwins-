@@ -204,3 +204,8 @@ Auditoría de archivos existentes: `studio.html`, `photo-mapper.html`, `photo-re
 ## Simulador de producción alimentaria — V0.1
 
 Abrir `production.html` mediante servidor local o desde una publicación autorizada. Módulo independiente, sin sensores ni datos de clientes. Incluye cinco etapas editables, capacidad, disponibilidad media, rendimiento, buffers finitos, demanda, balance de materiales, resultados económicos simplificados y comparación de escenarios/exportación JSON. Modelo determinista de flujo continuo por minuto, con línea inicialmente vacía; no modela averías discretas, lotes ni inversiones. Pruebas iniciales del motor: 476 unidades buenas base y 714 tras elevar procesamiento de 60 a 90 u/h en 8 horas; balance de materiales dentro de tolerancia 1e-6, parada completa y límites de ventas verificados. Pendientes: pruebas en navegador, integración Studio y calibración con planta real. No apto para control industrial.
+
+
+## Simulador V0.2 — reproducción isométrica
+
+`production.html` incluye instantáneas por minuto del mismo motor de flujo, colas, producción, ventas y merma acumuladas; vista SVG isométrica, reproducción/pausa y selector temporal. La geometría es esquemática, no un enlace al editor Three.js. Se comprobó el resultado base mediante un cálculo independiente (476 unidades y balance cercano a cero); quedan pendientes pruebas de navegador y regresión directa del código actualizado. No contiene datos ni sensores de clientes.
