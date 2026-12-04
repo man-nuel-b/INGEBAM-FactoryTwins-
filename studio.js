@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {EQUIPMENT_TYPES,parseProject,validateLayout} from './geometry.js';
+import {findFreePosition,layoutMetrics,validateDraft} from './studio-tools.js';
 import {importProjectBundle} from './project-bundle.js';
 const $=id=>document.getElementById(id), STORAGE='ingebam.factorytwins.studio.v03';
 const types=EQUIPMENT_TYPES;
@@ -60,21 +61,23 @@ function drawMachines(){if(machineRoot)disposeGroup(machineRoot);machineRoot=new
 function status(t){$('status').textContent=t;}
 function inventory(){const el=$('inventory');el.replaceChildren();for(const e of project.equipment){const b=document.createElement('button');b.type='button';b.classList.toggle('selected',e.id===selected);b.textContent=e.label;const sm=document.createElement('small');sm.textContent=types[e.kind]+' · '+e.id;b.append(sm);b.onclick=()=>select(e.id);el.append(b)}$('counter').textContent=project.equipment.length+' activos';}
 function properties(){const e=project.equipment.find(m=>m.id===selected);$('empty').hidden=!!e;$('properties').hidden=!e;$('duplicate').disabled=$('remove').disabled=!e;if(!e)return;for(const key of ['label','kind','x','z','w','d','h','rotation'])$(key).value=e[key];}
-function audit(){const v=validate(project),el=$('validation');el.replaceChildren();if(!v.errors.length){const p=document.createElement('p');p.className='good';p.textContent='✓ Sin colisiones ni equipos fuera de la nave';el.append(p)}else{for(const err of v.errors.slice(0,12)){const p=document.createElement('p');p.className='bad';p.textContent='⚠ '+err;el.append(p)}if(v.errors.length>12){const p=document.createElement('p');p.textContent='Y '+(v.errors.length-12)+' observaciones adicionales.';el.append(p)}}return v}
+function audit(){const v=validate(project),el=$('validation');const m=layoutMetrics(project);$('layoutMetrics').textContent='Nave: '+m.area.toFixed(1)+' m² · Huellas: '+m.footprint.toFixed(1)+' m² · Ocupación bruta: '+m.ratio.toFixed(1)+'%';el.replaceChildren();if(!v.errors.length){const p=document.createElement('p');p.className='good';p.textContent='✓ Sin colisiones ni equipos fuera de la nave';el.append(p)}else{for(const err of v.errors.slice(0,12)){const p=document.createElement('p');p.className='bad';p.textContent='⚠ '+err;el.append(p)}if(v.errors.length>12){const p=document.createElement('p');p.textContent='Y '+(v.errors.length-12)+' observaciones adicionales.';el.append(p)}}return v}
 function renderAll(){drawSite();drawMachines();inventory();properties();audit();$('name').value=project.name;$('projectName').textContent=project.name;$('width').value=project.site.width;$('depth').value=project.site.depth;$('undo').disabled=!history.length;$('redo').disabled=!future.length;}
-function mutation(fn){const prev=clone(project);fn();try{project=parseProject(project)}catch(err){project=prev;throw err}history.push(prev);if(history.length>70)history.shift();future=[];revision++;dirty=true;renderAll();status('Cambios sin guardar');}
+function mutation(fn){const prev=clone(project);try{fn();project=validateDraft(project)}catch(err){project=prev;throw err}history.push(prev);if(history.length>70)history.shift();future=[];revision++;dirty=true;renderAll();status('Cambios sin guardar');}
 function select(id){selected=id;drawMachines();inventory();properties();}
 function nextId(){let i=1;const ids=new Set(project.equipment.map(e=>e.id));while(ids.has('E'+String(i).padStart(3,'0')))i++;return 'E'+String(i).padStart(3,'0')}
-function append(kind){if(project.equipment.length>=150)throw Error('El prototipo admite hasta 150 equipos.');const id=nextId();mutation(()=>project.equipment.push({id,kind,label:types[kind]+' '+id,x:0,z:0,w:kind==='coldroom'?4:3,d:kind==='coldroom'?3:2,h:kind==='coldroom'?3:2,rotation:0}));select(id);status('Equipo agregado; revisa su ubicación y colisiones');}
-$('add').onclick=()=>{const choices=Object.keys(types);const message=choices.map((v,i)=>(i+1)+'. '+types[v]).join('\n');const pick=prompt('Selecciona un equipo (1-'+choices.length+'):\n'+message,'1');if(pick===null)return;const idx=Number(pick)-1;if(!Number.isInteger(idx)||idx<0||idx>=choices.length){alert('Selecciona un número del catálogo.');return}try{append(choices[idx])}catch(e){alert(e.message)}};
-$('duplicate').onclick=()=>{const e=project.equipment.find(x=>x.id===selected);if(!e)return;try{const id=nextId();mutation(()=>project.equipment.push({...e,id,label:e.label+' copia',x:e.x+e.w+0.5}));select(id)}catch(err){alert(err.message)}};
+function append(kind,source=null){if(project.equipment.length>=150)throw Error('Máximo de 150 equipos.');const id=nextId();const e=source?{...source,id,label:(source.label.slice(0,58)+' copia')}:{id,kind,label:types[kind]+' '+id,x:0,z:0,w:kind==='coldroom'?4:3,d:kind==='coldroom'?3:2,h:kind==='coldroom'?3:2,rotation:0};const pos=findFreePosition(project,e,source?{x:source.x+source.w+.5,z:source.z}:{x:0,z:0});if(!pos)throw Error('No se encontró espacio libre en la cuadrícula de 0,5 m. Amplía la nave o ajusta el diseño.');mutation(()=>project.equipment.push({...e,...pos}));select(id);status('Equipo ubicado sin colisiones');}
+$('add').onclick=()=>$('catalogDialog').showModal();
+$('catalogConfirm').onclick=()=>{try{append($('catalogKind').value);$('catalogDialog').close()}catch(e){status(e.message);$('catalogError').textContent=e.message}};
+$('catalogDialog').addEventListener('close',()=>{$('catalogError').textContent=''});
+$('duplicate').onclick=()=>{const e=project.equipment.find(x=>x.id===selected);if(!e)return;try{append(e.kind,e)}catch(err){status(err.message)}};
 $('remove').onclick=()=>{if(!selected)return;mutation(()=>{project.equipment=project.equipment.filter(e=>e.id!==selected)});selected=project.equipment[0]?.id||null;renderAll();};
 $('apply').onclick=()=>{
  const e=project.equipment.find(e=>e.id===selected);if(!e)return;
  try{
   const candidate=clone(project),edited=candidate.equipment.find(x=>x.id===selected);
   for(const k of ['label','kind'])edited[k]=$(k).value;
-  for(const k of ['x','z','w','d','h','rotation'])edited[k]=Number($(k).value);
+  for(const k of ['x','z','w','d','h','rotation']){if(!$(k).value.trim())throw Error('Completa todos los campos numéricos.');edited[k]=Number($(k).value);}
   const parsed=parseProject(candidate);
   if(validate(parsed).perId[selected])throw Error('Colisión o equipo fuera del perímetro. Revisa dimensiones y posición.');
   mutation(()=>{Object.assign(project.equipment.find(x=>x.id===selected),parsed.equipment.find(x=>x.id===selected))});
@@ -87,7 +90,7 @@ $('applySite').onclick=()=>{
   candidate.name=$('name').value;
   candidate.site.width=Number($('width').value);
   candidate.site.depth=Number($('depth').value);
-  const parsed=parseProject(candidate),oldIssues=new Set(validate(project).errors);
+  const parsed=validateDraft(candidate),oldIssues=new Set(validate(project).errors);
   const issues=validate(parsed).errors.filter(x=>!oldIssues.has(x));
   if(issues.length)throw Error('La nueva nave deja equipos fuera del perímetro o introduce conflictos: '+issues.slice(0,2).join(' / '));
   mutation(()=>{project.name=parsed.name;project.site=parsed.site});
@@ -96,7 +99,10 @@ $('applySite').onclick=()=>{
 };
 $('undo').onclick=()=>{if(!history.length)return;future.push(clone(project));project=history.pop();dirty=true;revision++;selected=project.equipment.some(e=>e.id===selected)?selected:project.equipment[0]?.id;renderAll();status('Acción deshecha')};
 $('redo').onclick=()=>{if(!future.length)return;history.push(clone(project));project=future.pop();dirty=true;revision++;selected=project.equipment.some(e=>e.id===selected)?selected:project.equipment[0]?.id;renderAll();status('Acción rehecha')};
-$('home').onclick=()=>{camera.position.set(23,24,31);controls.target.set(0,0,0);controls.update()};
+function cameraView(top=false){const size=Math.max(project.site.width,project.site.depth);camera.position.set(top?0:size*.85,top?size*1.8:size*.9,top?.001:size*1.15);controls.target.set(0,0,0);controls.update()}
+$('home').onclick=()=>cameraView();$('topView').onclick=()=>cameraView(true);
+$('csv').onclick=()=>{const escape=v=>'"'+String(v).replace(/^[=+@-]/,"'$('home').onclick=()=>{camera.position.set(23,24,31);controls.target.set(0,0,0);controls.update()};").replaceAll('"','""')+'"';const rows=[['ID','Nombre','Tipo','X (m)','Z (m)','Ancho (m)','Profundidad (m)','Altura (m)','Giro (°)'],...project.equipment.map(e=>[e.id,e.label,types[e.kind],e.x,e.z,e.w,e.d,e.h,e.rotation])];const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(row=>row.map(v=>typeof v==='number'?String(v):escape(v)).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='inventario-factory-twins.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+
 $('check').onclick=()=>{const n=audit().errors.length;status(n?n+' observaciones detectadas':'Distribución validada geométricamente')};
 $('save').onclick=()=>{try{localStorage.setItem(STORAGE,JSON.stringify(project));dirty=false;status('Proyecto guardado en este navegador')}catch(e){alert('No se pudo guardar localmente: '+e.message)}};
 $('export').onclick=()=>{const data=JSON.stringify({...project,exportedAt:new Date().toISOString(),simulated:true},null,2),blob=new Blob([data],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='factory-twins-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('JSON descargado')};
@@ -110,8 +116,8 @@ $('monitor').onclick=()=>{
  }catch(err){status('No se pudo abrir el monitor: '+err.message)}
 };
 $('import').onclick=()=>$('file').click();
-$('file').onchange=async()=>{const file=$('file').files?.[0];$('file').value='';if(!file)return;if(file.size>1024*1024){alert('El archivo supera 1 MB');return}try{const input=JSON.parse(await file.text());const p=importProjectBundle(input).layout;const operational=input.schema==='ingebam.factorytwins.bundle'||input.equipment?.some(e=>e.telemetry);if(!confirm('¿Reemplazar el layout actual con '+p.name+'?'+(operational?' Studio edita solo geometría; para conservar telemetría e historial utiliza el Monitor unificado.':'')))return;history.push(clone(project));future=[];project=p;selected=project.equipment[0]?.id||null;dirty=true;revision++;renderAll();status('Layout importado; datos operacionales excluidos de Studio')}catch(e){alert('Importación rechazada: '+e.message)}};
-$('reset').onclick=()=>{if(!confirm('¿Restaurar la demostración? Se perderán los cambios sin guardar.'))return;history.push(clone(project));future=[];project=demo();selected='M04';renderAll();status('Planta demostrativa restaurada')};
+$('file').onchange=async()=>{const file=$('file').files?.[0];$('file').value='';if(!file)return;if(file.size>1024*1024){alert('El archivo supera 1 MB');return}try{const input=JSON.parse(await file.text());const p=importProjectBundle(input).layout;const operational=input.schema==='ingebam.factorytwins.bundle'||input.equipment?.some(e=>e.telemetry);if(!confirm('¿Reemplazar el layout actual con '+p.name+'?'+(operational?' Studio edita solo geometría; para conservar telemetría e historial utiliza el Monitor unificado.':'')))return;history.push(clone(project));if(history.length>70)history.shift();future=[];project=p;selected=project.equipment[0]?.id||null;dirty=true;revision++;renderAll();status('Layout importado; datos operacionales excluidos de Studio')}catch(e){alert('Importación rechazada: '+e.message)}};
+$('reset').onclick=()=>{if(!confirm('¿Restaurar la demostración? Se perderán los cambios sin guardar.'))return;history.push(clone(project));if(history.length>70)history.shift();future=[];project=demo();selected='M04';dirty=true;revision++;renderAll();status('Planta demostrativa restaurada')};
 $('help').onclick=()=>$('guide').showModal();
 
 // Local, session-only reference photograph; it is NOT a 3D reconstruction.
@@ -218,5 +224,5 @@ try{
   if(saved)project=parseProject(JSON.parse(saved));
  }
 }catch(e){status('No se pudo recuperar el proyecto: '+e.message)}
-selected=project.equipment[0]?.id||null;renderAll();if(!dirty)status('Editor listo · datos locales');
+selected=project.equipment[0]?.id||null;renderAll();if(!dirty)status('Editor listo · datos locales');cameraView();
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
