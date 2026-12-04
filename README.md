@@ -209,3 +209,8 @@ Abrir `production.html` mediante servidor local o desde una publicación autoriz
 ## Simulador V0.2 — reproducción isométrica
 
 `production.html` incluye instantáneas por minuto del mismo motor de flujo, colas, producción, ventas y merma acumuladas; vista SVG isométrica, reproducción/pausa y selector temporal. La geometría es esquemática, no un enlace al editor Three.js. Se comprobó el resultado base mediante un cálculo independiente (476 unidades y balance cercano a cero); quedan pendientes pruebas de navegador y regresión directa del código actualizado. No contiene datos ni sensores de clientes.
+
+
+## Simulador V0.3 — visor WebGL
+
+Vista Three.js opcional de cinco estaciones, controles de cámara, selección, indicadores de flujo, cajas simbólicas de ocupación de buffers y animación ilustrativa de productos. Consume instantáneas por minuto del simulador sin alterar sus cálculos. Conserva vista SVG isométrica ante fallas de carga o pérdida de contexto. Dependencias CDN fijadas a Three.js 0.160.0; requiere navegador compatible, Internet y servir el proyecto mediante HTTP. El render se pausa al ocultar la vista o la pestaña. Escena genérica independiente del editor Studio; no contiene datos de Santa Leticia. Pendiente: pruebas reales de navegador/WebGL, validación visual y regresión integral.
