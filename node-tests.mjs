@@ -300,3 +300,15 @@ test('audit: 3D equipment indicators use per-machine materials',async()=>{
  assert.match(src,/const lamp=cylinder\(group,[^\n]*indicatorMaterial\)/);
  assert.doesNotMatch(src,/const lamp=cylinder\(group,[^\n]*safety\)/);
 });
+
+test('Studio placement finds a free spot rather than overlapping',async()=>{
+ const {findFreePosition}=await import('./studio-tools.js');
+ const p=base();p.equipment=[equip('A',0,0)];const e=equip('B',0,0,30);
+ const pos=findFreePosition(p,e);assert.ok(pos);p.equipment.push({...e,...pos});assert.equal(validateLayout(p).errors.length,0);
+});
+test('Studio placement rejects equipment larger than the site',async()=>{
+ const {findFreePosition}=await import('./studio-tools.js');assert.equal(findFreePosition(base(),{...equip('A',0,0),w:30}),null);
+});
+test('Studio area metrics and sanitized empty labels',async()=>{
+ const {layoutMetrics,validateDraft}=await import('./studio-tools.js');const p=base();p.equipment=[equip('A',0,0)];assert.equal(layoutMetrics(p).footprint,6);assert.throws(()=>validateDraft({...p,name:'<>'}));
+});
