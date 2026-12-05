@@ -18,20 +18,6 @@ jobs:
           node-version: '22'
       - name: Syntax check
         run: |
-          node --check studio.js
-          node --check photo-mapper.js
-          node --check photo-regions.js
-          node --check photo-geometry.js
-          node --check photo-layout.js
-          node --check photo-ai.js
-          node --check factory3d.js
-          node --check geometry.js
-          node --check pilot-engine.js
-          node --check pilot.js
-          node --check monitor-domain.js
-          node --check operations.js
-          node --check project-bundle.js
-          node --check app.js
-          node --check legacy-demo-adapter.js
+          for file in *.js *.mjs; do node --check "$file" || exit 1; done
       - name: Regression tests
         run: npm test

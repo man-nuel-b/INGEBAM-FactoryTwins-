@@ -1,6 +1,16 @@
 # INGEBAM Factory Twins
 
-**Prototipo independiente de gemelos digitales industriales** (v0.1.0).
+**Prototipo independiente de gemelos digitales industriales.** Los hitos históricos se conservan debajo; esta sección describe la arquitectura vigente.
+
+## Módulos vigentes
+- `index.html`: monitor demostrativo de seis activos.
+- `studio.html`: editor geométrico con almacenamiento local.
+- `photo-mapper.html`: levantamiento asistido por fotografía.
+- `operations.html`: monitor de proyectos importados.
+- `pilot.html`: piloto simulado de cadena de frío.
+- `production.html`: línea productiva hipotética, reproducción 3D y evaluación financiera; cálculos compartidos con las pruebas mediante `production-engine.js`.
+
+Los monitores y el simulador productivo no comparten automáticamente un estado único de planta. No hay telemetría real ni backend activo. Ejecutar `npm test` para verificar los módulos puros; las pruebas WebGL y de interacción requieren navegador.
 
 ## Incluye
 - Plano 2D esquemático y seis máquinas industriales seleccionables.
@@ -20,7 +30,7 @@ Sensores / PLC → gateway industrial → OPC UA / MQTT → backend autenticado 
 **No conectar este prototipo directamente a una red industrial.**
 
 ## Privacidad y alcance
-El software no realiza solicitudes de red, no consulta sensores reales y no almacena información en servidores. Todos los datos, posiciones, alertas y modelos de proyección son simulados. **No apto para decisiones críticas de seguridad, producción o mantenimiento sin validación**.
+El software no consulta sensores reales ni almacena información de proyecto en servidores por código propio; sí solicita dependencias y, si se activa la detección asistida, modelos externos mediante CDN. Todos los datos, posiciones, alertas y modelos de proyección son simulados. **No apto para decisiones críticas de seguridad, producción o mantenimiento sin validación**.
 
 ## Publicar
 Habilitar GitHub Pages desde Settings → Pages → Deploy from a branch → main / root.
