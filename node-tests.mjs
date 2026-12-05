@@ -312,3 +312,12 @@ test('Studio placement rejects equipment larger than the site',async()=>{
 test('Studio area metrics and sanitized empty labels',async()=>{
  const {layoutMetrics,validateDraft}=await import('./studio-tools.js');const p=base();p.equipment=[equip('A',0,0)];assert.equal(layoutMetrics(p).footprint,6);assert.throws(()=>validateDraft({...p,name:'<>'}));
 });
+
+
+import {simulate as simulateProduction,evaluateInvestment} from './production-engine.js';
+const productionFixture=()=>({hours:8,demand:100,price:1800,rawCost:700,fixed:100000,stages:[{rate:120,avail:100,yield:95,buffer:60},{rate:60,avail:100,yield:90,buffer:60},{rate:90,avail:100,yield:100,buffer:0}]});
+test('production conserves material and finished inventory',()=>{const r=simulateProduction(productionFixture());assert.ok(Math.abs(r.balance)<1e-7);assert.ok(Math.abs(r.finished-r.sold-r.stock)<1e-7);assert.equal(r.frames.length,481);assert.equal(r.bottleneck,1);});
+test('production deterministic and queues bounded',()=>{const p=productionFixture(),r=simulateProduction(p);assert.deepEqual(r,simulateProduction(p));for(const f of r.frames)f.queues.forEach((q,i)=>assert.ok(q>=-1e-9&&q<=p.stages[i].buffer+1e-9));});
+test('production zero throughput and invalid parameters',()=>{const p=productionFixture();p.stages[0].rate=0;assert.equal(simulateProduction(p).finished,0);assert.throws(()=>simulateProduction({...p,hours:NaN}));assert.throws(()=>simulateProduction({...p,hours:0}));});
+test('investment gain, payback and ROI use incremental cash approximation',()=>{assert.deepEqual(evaluateInvestment(100,200,20,1000,1000),{gain:1000,annualNet:11000,payback:1,roi:1100});assert.equal(evaluateInvestment(200,100,20,1000,0).payback,null);assert.equal(evaluateInvestment(100,200,20,0,0).roi,null);assert.throws(()=>evaluateInvestment(1,2,32,0,0));});
+test('production UI imports the same tested engine',async()=>{const {readFileSync}=await import('node:fs');const html=readFileSync(new URL('./production.html',import.meta.url),'utf8');assert.ok(html.includes("import {simulate,evaluateInvestment} from './production-engine.js'"));assert.ok(!html.includes('const simulate=function'));});
