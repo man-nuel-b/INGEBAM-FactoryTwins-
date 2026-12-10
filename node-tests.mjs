@@ -343,3 +343,21 @@ test('layout production refuses colliding geometry',()=>{
  const p=layoutFixture();p.equipment[1].x=-4;
  assert.throws(()=>simulateLayout(p,productionFixture(),['m1','m2','m3']));
 });
+
+test('production HTML inline module passes Node syntax validation',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {spawnSync}=await import('node:child_process');
+ const html=readFileSync(new URL('./production.html',import.meta.url),'utf8');
+ const module=html.match(/<script type="module">([\s\S]*?)<\/script>/);
+ assert.ok(module,'Missing production module');
+ const checked=spawnSync(process.execPath,['--input-type=module','--check'],{input:module[1],encoding:'utf8'});
+ assert.equal(checked.status,0,checked.stderr);
+});
+test('production WebGL layout integration is connected to playback',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const html=readFileSync(new URL('./production.html',import.meta.url),'utf8');
+ const view=readFileSync(new URL('./production-3d.js',import.meta.url),'utf8');
+ assert.ok(html.includes('view3d.setLayout(activeLayout)'));
+ assert.ok(html.includes('drawImportedPlan(activeLayout,f,p,r)'));
+ assert.ok(view.includes('group.rotation.y=-e.rotation*Math.PI/180'));
+});
