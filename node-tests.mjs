@@ -321,3 +321,69 @@ test('production deterministic and queues bounded',()=>{const p=productionFixtur
 test('production zero throughput and invalid parameters',()=>{const p=productionFixture();p.stages[0].rate=0;assert.equal(simulateProduction(p).finished,0);assert.throws(()=>simulateProduction({...p,hours:NaN}));assert.throws(()=>simulateProduction({...p,hours:0}));});
 test('investment gain, payback and ROI use incremental cash approximation',()=>{assert.deepEqual(evaluateInvestment(100,200,20,1000,1000),{gain:1000,annualNet:11000,payback:1,roi:1100});assert.equal(evaluateInvestment(200,100,20,1000,0).payback,null);assert.equal(evaluateInvestment(100,200,20,0,0).roi,null);assert.throws(()=>evaluateInvestment(1,2,32,0,0));});
 test('production UI imports the same tested engine',async()=>{const {readFileSync}=await import('node:fs');const html=readFileSync(new URL('./production.html',import.meta.url),'utf8');assert.ok(html.includes("import {simulate,evaluateInvestment} from './production-engine.js'"));assert.ok(!html.includes('const simulate=function'));});
+
+import {simulateLayout} from './layout-production.js';
+const layoutFixture=()=>({schema:'ingebam.factorytwins.project',version:1,name:'Demo',site:{width:24,depth:24},equipment:[
+{id:'m1',kind:'tank',label:'Recepción',x:-4,z:0,w:1,d:1,h:1,rotation:0},
+{id:'m2',kind:'mixer',label:'Proceso',x:0,z:0,w:1,d:1,h:1,rotation:0},
+{id:'m3',kind:'packager',label:'Despacho',x:0,z:3,w:1,d:1,h:1,rotation:0}]});
+test('layout production maps bottleneck to persistent asset and computes centre distances',()=>{
+ const p=layoutFixture(),s=productionFixture();
+ const r=simulateLayout(p,s,['m1','m2','m3']);
+ assert.equal(r.totalCentreDistanceM,7);
+ assert.equal(r.bottleneckEquipmentId,'m2');
+ assert.deepEqual(r.result,simulateProduction(s));
+ assert.equal(r.source,'simulated');
+});
+test('layout production rejects missing, duplicate and unknown assets',()=>{
+ const p=layoutFixture(),s=productionFixture();
+ for(const ids of [['m1'],['m1','m1','m3'],['m1','bad','m3']]) assert.throws(()=>simulateLayout(p,s,ids));
+});
+test('layout production refuses colliding geometry',()=>{
+ const p=layoutFixture();p.equipment[1].x=-4;
+ assert.throws(()=>simulateLayout(p,productionFixture(),['m1','m2','m3']));
+});
+
+test('production HTML inline module passes Node syntax validation',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {spawnSync}=await import('node:child_process');
+ const html=readFileSync(new URL('./production.html',import.meta.url),'utf8');
+ const module=html.match(/<script type="module">([\s\S]*?)<\/script>/);
+ assert.ok(module,'Missing production module');
+ const checked=spawnSync(process.execPath,['--input-type=module','--check'],{input:module[1],encoding:'utf8'});
+ assert.equal(checked.status,0,checked.stderr);
+});
+test('production WebGL layout integration is connected to playback',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const html=readFileSync(new URL('./production.html',import.meta.url),'utf8');
+ const view=readFileSync(new URL('./production-3d.js',import.meta.url),'utf8');
+ assert.ok(html.includes('view3d.setLayout(activeLayout)'));
+ assert.ok(html.includes('drawImportedPlan(activeLayout,f,p,r)'));
+ assert.ok(view.includes('group.rotation.y=-e.rotation*Math.PI/180'));
+});
+
+import {compareLayouts} from './layout-comparison.js';
+test('layout comparison measures distance and weighted handling without changing output',()=>{
+ const a=layoutFixture(),b=structuredClone(a),s=productionFixture(),ids=['m1','m2','m3'];
+ b.equipment[0].x=-2;b.equipment[2].z=2;
+ const c=compareLayouts(a,b,s,ids,{costPerUnitMetre:5,days:20});
+ const r=simulateProduction(s);
+ assert.equal(c.baseDistanceM,7);assert.equal(c.alternativeDistanceM,4);
+ assert.equal(c.finishedUnits,r.finished);
+ assert.ok(Math.abs(c.savedUnitMetres-(2*r.processed[1]+r.processed[2]))<1e-8);
+ assert.ok(Math.abs(c.estimatedMonthlyHandlingDifference-c.savedUnitMetres*100)<1e-8);
+ assert.equal(compareLayouts(a,a,s,ids).savedUnitMetres,0);
+ assert.ok(compareLayouts(b,a,s,ids).savedUnitMetres<0);
+});
+test('layout comparison rejects altered equipment, invalid geometry and costs',()=>{
+ const a=layoutFixture(),s=productionFixture(),ids=['m1','m2','m3'];
+ for(const mutate of [b=>b.equipment[0].w=2,b=>b.site.width=30,b=>b.equipment[0].id='x',b=>b.equipment[0].x=0]){
+  const b=structuredClone(a);mutate(b);assert.throws(()=>compareLayouts(a,b,s,ids));
+ }
+ for(const options of [{days:0},{days:1.5},{costPerUnitMetre:-1},{costPerUnitMetre:Infinity}])assert.throws(()=>compareLayouts(a,a,s,ids,options));
+});
+test('layout comparison yields zero handling change for a stopped line',()=>{
+ const a=layoutFixture(),b=structuredClone(a),s=productionFixture();b.equipment[0].x=-2;s.stages[0].rate=0;
+ const c=compareLayouts(a,b,s,['m1','m2','m3'],{costPerUnitMetre:50});
+ assert.equal(c.savedUnitMetres,0);assert.equal(c.estimatedMonthlyHandlingDifference,0);assert.equal(c.finishedUnits,0);
+});

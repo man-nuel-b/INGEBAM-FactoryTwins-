@@ -30,18 +30,46 @@ export async function createProductionView(host, onSelect) {
    const cargo=box(.38,.35,.38,0x57d4ab);cargo.position.set(x+1.7,.94,.38);cargo.visible=false;scene.add(cargo);products.push(cargo);
   }
  }
+ const fixedScene=scene.children.filter(o=>o!==light&&!o.isLight);
+ let layoutGroup=null,layoutAssets=[],layoutCargo=[],layoutKey=null,layoutSpan=29;
+ function disposeGroup(group){if(!group)return;scene.remove(group);group.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});}
+ function resetCamera(){const span=layoutGroup?layoutSpan:29;camera.position.set(span*.72,span*.66,span*.96);controls.target.set(0,0,0);controls.minDistance=Math.max(2,span*.15);controls.maxDistance=span*3;camera.far=Math.max(200,span*5);camera.updateProjectionMatrix();controls.update();}
+ function setLayout(linked){
+  if(linked===layoutKey)return;
+  layoutKey=linked;disposeGroup(layoutGroup);layoutGroup=null;layoutAssets=[];layoutCargo=[];
+  fixedScene.forEach(o=>o.visible=o===grid?false:!linked);
+  if(linked){
+   layoutGroup=new T.Group();scene.add(layoutGroup);
+   const {project,stages}=linked;layoutSpan=Math.max(project.site.width,project.site.depth);
+   const slab=box(project.site.width,.2,project.site.depth,0x929b9f);slab.position.y=-.11;layoutGroup.add(slab);
+   const byId=new Map(stages.map((a,i)=>[a.equipmentId,i]));
+   for(const e of project.equipment){
+    const group=new T.Group();group.position.set(e.x,0,e.z);group.rotation.y=-e.rotation*Math.PI/180;
+    const body=box(e.w,e.h,e.d,0x536171);body.position.y=e.h/2;group.add(body);
+    const idx=byId.get(e.id);body.userData.stage=idx;
+    layoutGroup.add(group);layoutAssets.push({body,group,idx});
+   }
+   for(let i=0;i<stages.length-1;i++){
+    const a=stages[i],b=stages[i+1];const y=.15;
+    const geom=new T.BufferGeometry().setFromPoints([new T.Vector3(a.x,y,a.z),new T.Vector3(b.x,y,b.z)]);
+    layoutGroup.add(new T.Line(geom,new T.LineBasicMaterial({color:0xd9b96d})));
+    const cargo=box(.35,.35,.35,0x57d4ab);cargo.visible=false;layoutGroup.add(cargo);layoutCargo.push({cargo,a,b});
+   }
+  }
+  resetCamera();
+ }
  let frame=null,scenario=null,restriction=-1, raf=0,visible=false,disposed=false;
  const resize=()=>{if(!visible||disposed)return;const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera)};
  const observer=new ResizeObserver(resize);observer.observe(host);host.append(renderer.domElement);
  renderer.domElement.style.width='100%';renderer.domElement.style.height='100%';renderer.domElement.setAttribute('aria-label','Vista tridimensional esquemática de cinco estaciones');
  const ray=new T.Raycaster(),pointer=new T.Vector2();
- let down=null;renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects(machines.map(m=>m.group),true)[0];if(hit)onSelect(hit.object.userData.stage)});
- function loop(t){raf=0;if(!visible||disposed||document.hidden)return;controls.update();if(frame)products.forEach((b,i)=>{b.position.x=(i-2)*5.5+1.6+(t%1200)/1200*2.2});renderer.render(scene,camera);raf=requestAnimationFrame(loop)}
+ let down=null;renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const hit=ray.intersectObjects((layoutGroup?layoutAssets:machines).map(m=>m.group),true)[0];if(hit&&Number.isInteger(hit.object.userData.stage))onSelect(hit.object.userData.stage)});
+ function loop(t){raf=0;if(!visible||disposed||document.hidden)return;controls.update();if(frame){if(layoutGroup){const q=(t%1200)/1200;layoutCargo.forEach(({cargo,a,b})=>cargo.position.set(a.x+(b.x-a.x)*q,.4,a.z+(b.z-a.z)*q));}else products.forEach((b,i)=>{b.position.x=(i-2)*5.5+1.6+(t%1200)/1200*2.2});}renderer.render(scene,camera);raf=requestAnimationFrame(loop)}
  function start(){if(!raf&&visible&&!document.hidden&&!disposed)raf=requestAnimationFrame(loop)}
  function stop(){if(raf)cancelAnimationFrame(raf);raf=0}
  const visibility=()=>{if(document.hidden)stop();else start()};document.addEventListener('visibilitychange',visibility);
- function update(f,p,r){frame=f;scenario=p;restriction=r;machines.forEach((m,i)=>{const active=f.work[i]>1e-9;m.body.material.color.setHex(i===r?0xb38a48:active?0x397a69:0x536171);m.lamp.material.color.setHex(active?0x55d9a5:0x536171);m.lamp.material.emissive.setHex(active?0x226644:0x000000)});buffers.forEach((stack,i)=>{const cap=p.stages[i].buffer,ratio=cap>0?Math.min(1,f.queues[i]/cap):0;stack.forEach((b,j)=>b.visible=j<Math.ceil(ratio*stack.length));products[i].visible=f.work[i]*p.stages[i].yield>1e-9})}
+ function update(f,p,r){frame=f;scenario=p;restriction=r;if(layoutGroup){layoutAssets.forEach(({body,idx})=>body.material.color.setHex(idx===r?0xb38a48:Number.isInteger(idx)&&f.work[idx]>1e-9?0x397a69:0x536171));layoutCargo.forEach(({cargo},i)=>cargo.visible=f.work[i]*p.stages[i].yield>1e-9);return;}machines.forEach((m,i)=>{const active=f.work[i]>1e-9;m.body.material.color.setHex(i===r?0xb38a48:active?0x397a69:0x536171);m.lamp.material.color.setHex(active?0x55d9a5:0x536171);m.lamp.material.emissive.setHex(active?0x226644:0x000000)});buffers.forEach((stack,i)=>{const cap=p.stages[i].buffer,ratio=cap>0?Math.min(1,f.queues[i]/cap):0;stack.forEach((b,j)=>b.visible=j<Math.ceil(ratio*stack.length));products[i].visible=f.work[i]*p.stages[i].yield>1e-9})}
  function show(v){visible=v;host.hidden=!v;if(v){resize();start()}else stop()}
  function dispose(){disposed=true;stop();observer.disconnect();document.removeEventListener('visibilitychange',visibility);controls.dispose();scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});renderer.dispose();renderer.domElement.remove()}
- return {update,show,dispose,resetCamera(){camera.position.set(21,19,28);controls.target.set(0,0,0);controls.update()}};
+ return {update,show,dispose,resetCamera,setLayout};
 }
