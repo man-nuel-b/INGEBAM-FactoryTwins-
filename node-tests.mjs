@@ -321,3 +321,25 @@ test('production deterministic and queues bounded',()=>{const p=productionFixtur
 test('production zero throughput and invalid parameters',()=>{const p=productionFixture();p.stages[0].rate=0;assert.equal(simulateProduction(p).finished,0);assert.throws(()=>simulateProduction({...p,hours:NaN}));assert.throws(()=>simulateProduction({...p,hours:0}));});
 test('investment gain, payback and ROI use incremental cash approximation',()=>{assert.deepEqual(evaluateInvestment(100,200,20,1000,1000),{gain:1000,annualNet:11000,payback:1,roi:1100});assert.equal(evaluateInvestment(200,100,20,1000,0).payback,null);assert.equal(evaluateInvestment(100,200,20,0,0).roi,null);assert.throws(()=>evaluateInvestment(1,2,32,0,0));});
 test('production UI imports the same tested engine',async()=>{const {readFileSync}=await import('node:fs');const html=readFileSync(new URL('./production.html',import.meta.url),'utf8');assert.ok(html.includes("import {simulate,evaluateInvestment} from './production-engine.js'"));assert.ok(!html.includes('const simulate=function'));});
+
+import {simulateLayout} from './layout-production.js';
+const layoutFixture=()=>({schema:'ingebam.factorytwins.project',version:1,name:'Demo',site:{width:24,depth:24},equipment:[
+{id:'m1',kind:'tank',label:'Recepción',x:-4,z:0,w:1,d:1,h:1,rotation:0},
+{id:'m2',kind:'mixer',label:'Proceso',x:0,z:0,w:1,d:1,h:1,rotation:0},
+{id:'m3',kind:'packager',label:'Despacho',x:0,z:3,w:1,d:1,h:1,rotation:0}]});
+test('layout production maps bottleneck to persistent asset and computes centre distances',()=>{
+ const p=layoutFixture(),s=productionFixture();
+ const r=simulateLayout(p,s,['m1','m2','m3']);
+ assert.equal(r.totalCentreDistanceM,7);
+ assert.equal(r.bottleneckEquipmentId,'m2');
+ assert.deepEqual(r.result,simulateProduction(s));
+ assert.equal(r.source,'simulated');
+});
+test('layout production rejects missing, duplicate and unknown assets',()=>{
+ const p=layoutFixture(),s=productionFixture();
+ for(const ids of [['m1'],['m1','m1','m3'],['m1','bad','m3']]) assert.throws(()=>simulateLayout(p,s,ids));
+});
+test('layout production refuses colliding geometry',()=>{
+ const p=layoutFixture();p.equipment[1].x=-4;
+ assert.throws(()=>simulateLayout(p,productionFixture(),['m1','m2','m3']));
+});
