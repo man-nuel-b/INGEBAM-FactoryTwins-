@@ -361,3 +361,29 @@ test('production WebGL layout integration is connected to playback',async()=>{
  assert.ok(html.includes('drawImportedPlan(activeLayout,f,p,r)'));
  assert.ok(view.includes('group.rotation.y=-e.rotation*Math.PI/180'));
 });
+
+import {compareLayouts} from './layout-comparison.js';
+test('layout comparison measures distance and weighted handling without changing output',()=>{
+ const a=layoutFixture(),b=structuredClone(a),s=productionFixture(),ids=['m1','m2','m3'];
+ b.equipment[0].x=-2;b.equipment[2].z=2;
+ const c=compareLayouts(a,b,s,ids,{costPerUnitMetre:5,days:20});
+ const r=simulateProduction(s);
+ assert.equal(c.baseDistanceM,7);assert.equal(c.alternativeDistanceM,4);
+ assert.equal(c.finishedUnits,r.finished);
+ assert.ok(Math.abs(c.savedUnitMetres-(2*r.processed[1]+r.processed[2]))<1e-8);
+ assert.ok(Math.abs(c.estimatedMonthlyHandlingDifference-c.savedUnitMetres*100)<1e-8);
+ assert.equal(compareLayouts(a,a,s,ids).savedUnitMetres,0);
+ assert.ok(compareLayouts(b,a,s,ids).savedUnitMetres<0);
+});
+test('layout comparison rejects altered equipment, invalid geometry and costs',()=>{
+ const a=layoutFixture(),s=productionFixture(),ids=['m1','m2','m3'];
+ for(const mutate of [b=>b.equipment[0].w=2,b=>b.site.width=30,b=>b.equipment[0].id='x',b=>b.equipment[0].x=0]){
+  const b=structuredClone(a);mutate(b);assert.throws(()=>compareLayouts(a,b,s,ids));
+ }
+ for(const options of [{days:0},{days:1.5},{costPerUnitMetre:-1},{costPerUnitMetre:Infinity}])assert.throws(()=>compareLayouts(a,a,s,ids,options));
+});
+test('layout comparison yields zero handling change for a stopped line',()=>{
+ const a=layoutFixture(),b=structuredClone(a),s=productionFixture();b.equipment[0].x=-2;s.stages[0].rate=0;
+ const c=compareLayouts(a,b,s,['m1','m2','m3'],{costPerUnitMetre:50});
+ assert.equal(c.savedUnitMetres,0);assert.equal(c.estimatedMonthlyHandlingDifference,0);assert.equal(c.finishedUnits,0);
+});
