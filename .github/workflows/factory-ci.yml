@@ -1,9 +1,9 @@
 name: Factory Twins CI
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/**', 'refactor/**']
   pull_request:
-    branches: [main]
+    branches: [main, 'refactor/**']
   workflow_dispatch:
 permissions:
   contents: read
