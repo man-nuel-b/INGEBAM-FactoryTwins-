@@ -50,6 +50,7 @@ function clearLayoutResult(){layoutResult.replaceChildren();}
 $('layoutFile').addEventListener('change',async()=>{
   const file=$('layoutFile').files[0];
   layoutProject=null;$('layoutRun').disabled=true;$('layoutAssignments').replaceChildren();clearLayoutResult();
+  layoutStatus.textContent='';
   if(!file)return;
   try{
     if(file.size>2*1024*1024)throw Error('Archivo demasiado grande');
@@ -75,6 +76,7 @@ $('layoutRun').addEventListener('click',()=>{
     const scenario=read(), ids=defaults.stages.map((_,i)=>$('layoutStage'+i).value);
     const linked=simulateLayout(layoutProject,scenario,ids);
     render(scenario);
+    finance();
     const summary=document.createElement('p');
     summary.textContent='Distancia total entre centros: '+fmt(linked.totalCentreDistanceM)+' m · Equipo de restricción teórica: '+linked.stages[linked.result.bottleneck].label;
     const list=document.createElement('ol');
