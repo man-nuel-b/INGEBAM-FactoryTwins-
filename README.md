@@ -224,3 +224,10 @@ Abrir `production.html` mediante servidor local o desde una publicación autoriz
 ## Simulador V0.3 — visor WebGL
 
 Vista Three.js opcional de cinco estaciones, controles de cámara, selección, indicadores de flujo, cajas simbólicas de ocupación de buffers y animación ilustrativa de productos. Consume instantáneas por minuto del simulador sin alterar sus cálculos. Conserva vista SVG isométrica ante fallas de carga o pérdida de contexto. Dependencias CDN fijadas a Three.js 0.160.0; requiere navegador compatible, Internet y servir el proyecto mediante HTTP. El render se pausa al ocultar la vista o la pestaña. Escena genérica independiente del editor Studio; no contiene datos de Santa Leticia. Pendiente: pruebas reales de navegador/WebGL, validación visual y regresión integral.
+
+
+## Desarrollo — integración de planta y producción (10 diciembre 2026)
+
+En `production.html`, cargar el JSON geométrico de Studio, asignar un equipo diferente a cada etapa y pulsar Evaluar planta vinculada. El plano 2D y la vista WebGL utilizan las posiciones, dimensiones y rotaciones importadas; el color distingue actividad simulada y restricción teórica. Los enlaces y productos animados son símbolos conceptuales entre centros, no rutas transitables ni simulación física del transporte. Los equipos sin asignar permanecen visibles como contexto. El archivo de exportación incluye layout, IDs asignados y enlaces cuando la evaluación vinculada está vigente. La modificación de los parámetros o asignaciones invalida la vinculación hasta reevaluar.
+
+El motor productivo sigue siendo una línea secuencial de cinco etapas y no incorpora tiempos de traslado por distancia. No hay datos industriales reales ni cálculos de seguridad. Las pruebas de dominio, comprobación de sintaxis del módulo HTML y comprobaciones estáticas de integración se incorporaron a CI; falta confirmar resultados y realizar pruebas de interacción WebGL en navegador.
